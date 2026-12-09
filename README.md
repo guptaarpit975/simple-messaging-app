@@ -2,6 +2,8 @@
 
 A local, one-to-one messaging application with persistent users and chat history.
 
+For the component model, data flows, security boundaries, technology choices, and extension guidance, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 - **Backend:** Java 21, Spring Boot, Spring Security, JPA, MySQL, WebSocket/STOMP
 - **Frontend:** React, TypeScript, Vite
 - **Realtime:** authenticated STOMP messages over a native WebSocket connection
@@ -74,7 +76,7 @@ VITE_API_URL=http://localhost:8080 npm run dev
 
 ```bash
 cd backend && mvn test
-cd ../frontend && npm run build
+cd ../frontend && npm test && npm run build
 ```
 
 ## Local API overview

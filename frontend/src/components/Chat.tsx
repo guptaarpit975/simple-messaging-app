@@ -1,33 +1,19 @@
 import { Client } from '@stomp/stompjs'
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { API_URL, getHistory, getUsers } from '../api'
+import {
+  avatarText,
+  formatTime,
+  getOtherParticipantUsername,
+  incrementUnread,
+  mergeMessages,
+  messageBelongsToConversation,
+} from '../chatUtils'
 import type { AuthResponse, ChatMessage, User } from '../types'
 
 interface ChatProps {
   session: AuthResponse
   onLogout: () => void
-}
-
-function avatarText(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
-}
-
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
-}
-
-function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
-  const byId = new Map<number, ChatMessage>()
-  for (const message of [...current, ...incoming]) byId.set(message.id, message)
-  return [...byId.values()].sort((a, b) => {
-    const timeDifference = new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime()
-    return timeDifference || a.id - b.id
-  })
 }
 
 export default function Chat({ session, onLogout }: ChatProps) {
@@ -84,17 +70,12 @@ export default function Chat({ session, onLogout }: ChatProps) {
         setError('')
         client.subscribe('/user/queue/messages', (frame) => {
           const message = JSON.parse(frame.body) as ChatMessage
-          const otherUsername = message.senderUsername === session.user.username
-            ? message.recipientUsername
-            : message.senderUsername
+          const otherUsername = getOtherParticipantUsername(message, session.user.username)
 
           if (selectedUserRef.current?.username === otherUsername) {
             setMessages((current) => mergeMessages(current, [message]))
           } else if (message.senderUsername !== session.user.username) {
-            setUnread((current) => ({
-              ...current,
-              [message.senderUsername]: (current[message.senderUsername] ?? 0) + 1,
-            }))
+            setUnread((current) => incrementUnread(current, message.senderUsername))
           }
         })
       },
@@ -124,10 +105,14 @@ export default function Chat({ session, onLogout }: ChatProps) {
     getHistory(session.token, selectedUser.username)
       .then((history) => {
         if (!cancelled) {
-          setMessages((current) => mergeMessages(history, current.filter((message) => {
-            const participants = [message.senderUsername, message.recipientUsername]
-            return participants.includes(selectedUser.username) && participants.includes(session.user.username)
-          })))
+          setMessages((current) => mergeMessages(
+            history,
+            current.filter((message) => messageBelongsToConversation(
+              message,
+              session.user.username,
+              selectedUser.username,
+            )),
+          ))
           setError('')
         }
       })
